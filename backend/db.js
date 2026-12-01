@@ -5,9 +5,19 @@ require("dotenv").config();
 let isConnectedToMongo = false;
 
 const connect = async () => {
+  const configuredUrl = process.env.MONGO_URI || process.env.DATABASE_URL;
+  if (!configuredUrl && process.env.NODE_ENV === "production") {
+    console.log(
+      "No MONGO_URI configured in production. Activating resilient fallback storage engine..."
+    );
+    await initStore();
+    isConnectedToMongo = false;
+    console.log("Fallback database engine initialized successfully.");
+    return;
+  }
+
   const url =
-    process.env.MONGO_URI ||
-    process.env.DATABASE_URL ||
+    configuredUrl ||
     "mongodb://localhost:27017/internshala_clone";
 
   try {

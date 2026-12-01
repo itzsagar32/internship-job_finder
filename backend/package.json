@@ -4,7 +4,8 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "nodemon --ignore data/ index.js"
+    "start": "node index.js",
+    "dev": "nodemon --ignore data/ index.js"
   },
   "keywords": [],
   "author": "",
@@ -23,6 +24,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongodb": "^6.14.2",
     "mongoose": "^8.12.1",
+    "nodemailer": "^6.4.18",
     "nodemon": "^3.1.9",
     "socket.io": "^4.8.4"
   }

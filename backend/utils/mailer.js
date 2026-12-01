@@ -1,4 +1,5 @@
 const nodemailer = require("nodemailer");
+const axios = require("axios");
 require("dotenv").config();
 
 let cachedTransporter = null;
@@ -49,6 +50,49 @@ async function sendOtp(to, otp, name = "", purpose = "Premium Resume Download") 
   console.log(`Expires in: 10 minutes`);
   console.log("=======================================================\n");
 
+  const htmlBody = `
+    <div style="font-family: Arial, sans-serif; max-width: 500px; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
+      <h2 style="color: #008BDC; margin-top: 0;">Internshala Security Verification</h2>
+      <p>Hello <strong>${name || "User"}</strong>,</p>
+      <p>You requested verification for: <strong>${purpose}</strong>.</p>
+      <div style="background: #f4f7fb; padding: 15px; border-radius: 6px; text-align: center; margin: 20px 0;">
+        <span style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #1f2937;">${otp}</span>
+      </div>
+      <p style="color: #6b7280; font-size: 13px;">This code expires in 10 minutes. If you did not initiate this request, please secure your account immediately.</p>
+    </div>
+  `;
+
+  // 1. Optional HTTPS Email API (Brevo) - bypasses Render Free Tier blocked SMTP ports (465/587)
+  if (process.env.BREVO_API_KEY) {
+    try {
+      const senderEmail = process.env.SMTP_USER || "no-reply@internshala-clone.com";
+      const brevoRes = await axios.post(
+        "https://api.brevo.com/v3/smtp/email",
+        {
+          sender: { name: "Internshala Support", email: senderEmail },
+          to: [{ email: to, name: name || "User" }],
+          subject,
+          htmlContent: htmlBody,
+          textContent: messageBody,
+        },
+        {
+          headers: {
+            "api-key": process.env.BREVO_API_KEY.trim(),
+            "Content-Type": "application/json",
+          },
+          timeout: 10000,
+        }
+      );
+      console.log(`[MAILER] Brevo HTTPS API message dispatched: ${brevoRes.data?.messageId || "ok"}`);
+      return { success: true, messageId: brevoRes.data?.messageId };
+    } catch (brevoErr) {
+      console.warn(
+        `[MAILER] Brevo API encountered an issue (${brevoErr.response?.data?.message || brevoErr.message}). Trying SMTP/console fallback...`
+      );
+    }
+  }
+
+  // 2. Standard SMTP (Works locally or on hosts allowing ports 465/587)
   try {
     const transporter = await getTransporter();
     if (transporter) {
@@ -64,17 +108,7 @@ async function sendOtp(to, otp, name = "", purpose = "Premium Resume Download") 
         to,
         subject,
         text: messageBody,
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 500px; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
-            <h2 style="color: #008BDC; margin-top: 0;">Internshala Security Verification</h2>
-            <p>Hello <strong>${name || "User"}</strong>,</p>
-            <p>You requested verification for: <strong>${purpose}</strong>.</p>
-            <div style="background: #f4f7fb; padding: 15px; border-radius: 6px; text-align: center; margin: 20px 0;">
-              <span style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #1f2937;">${otp}</span>
-            </div>
-            <p style="color: #6b7280; font-size: 13px;">This code expires in 10 minutes. If you did not initiate this request, please secure your account immediately.</p>
-          </div>
-        `,
+        html: htmlBody,
       });
       console.log(`[MAILER] SMTP message dispatched successfully: ${info.messageId}`);
       return { success: true, messageId: info.messageId };

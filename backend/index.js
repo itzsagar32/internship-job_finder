@@ -10,6 +10,7 @@ const router = require("./Routes/index");
 require("dotenv").config();
 
 const app = express();
+app.set("trust proxy", 1); // Required behind Render/Vercel reverse proxies for express-rate-limit
 const server = http.createServer(app);
 const port = process.env.PORT || 5000;
 
